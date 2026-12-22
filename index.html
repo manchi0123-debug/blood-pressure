@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>血壓量測小幫手</title>
+<meta name="claude:search" content="血壓量測練習互動小遊戲。依序點擊完成靜坐、選手臂、綁壓脈帶、調整高度、保持安靜與啟動血壓計六個步驟。SVG 繪圖，適合平板教學。">
+<style>
+:root{--bg:#eef7f6;--card:#fff;--ink:#143c3a;--main:#0f766e;--blue:#1d5fd1;color-scheme:light}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f2423;--card:#18332f;--ink:#e8f6f3;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0f2423;--card:#18332f;--ink:#e8f6f3;color-scheme:dark}
+*{box-sizing:border-box;touch-action:manipulation;user-select:none;-webkit-user-select:none}
+:root{padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px)}
+html,body{margin:0;overflow:hidden;overscroll-behavior:none}
+body{height:100vh;height:calc(100dvh - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;gap:6px;padding:8px 12px;background:var(--bg);color:var(--ink);font-family:system-ui,"PingFang TC","Microsoft JhengHei",sans-serif;text-align:center}
+header{display:flex;align-items:center;gap:8px}
+#prog{flex:1;font-size:18px;font-weight:700;text-align:left}
+progress{width:100%;height:12px;accent-color:var(--main)}
+button{min-width:56px;min-height:56px;padding:8px 18px;border:3px solid var(--main);border-radius:16px;background:var(--card);color:var(--ink);font-size:20px;font-weight:700;font-family:inherit;cursor:pointer}
+button.go{background:var(--main);color:#fff}
+button.start{background:var(--blue);border-color:var(--blue);color:#fff;font-size:28px;padding:8px 40px}
+button:disabled{opacity:.4}
+svg{flex:1;min-height:0;width:100%}
+#msg{margin:0;font-size:clamp(18px,3.2vh,26px);font-weight:700;line-height:1.45}
+#btns{display:flex;flex-wrap:wrap;justify-content:center;gap:12px;min-height:60px}
+.hl{animation:hl 1s infinite alternate}
+@keyframes hl{to{opacity:.35}}
+.fw{position:fixed;font-size:34px;pointer-events:none;animation:fw 1.4s ease-out forwards}
+@keyframes fw{from{transform:scale(.2)}to{transform:translateY(-60px) scale(1.6);opacity:0}}
+@media(prefers-reduced-motion:reduce){.hl,.fw{animation:none}.fw{display:none}}
+</style>
+</head>
+<body>
+<header><div id="prog"></div><button id="mute" aria-label="音效開關">🔊</button><button id="talk">朗讀：關</button></header>
+<svg id="pic" viewBox="0 0 400 300" role="img" aria-label="量血壓示意圖"></svg>
+<p id="msg" aria-live="polite"></p>
+<div id="btns"></div>
+<script>
+const $=id=>document.getElementById(id);
+let S,timers=[],lock=0,muted=false,talking=false,ac;
+const later=(f,ms)=>timers.push(setTimeout(f,ms)),every=(f,ms)=>{const i=setInterval(f,ms);timers.push(i);return i};
+const clear=()=>{timers.forEach(i=>{clearTimeout(i);clearInterval(i)});timers=[]};
+function beep(f=660,d=.12){if(muted)return;const A=window.AudioContext||window.webkitAudioContext;if(!A)return;ac=ac||new A;ac.resume();const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime;o.frequency.value=f;g.gain.setValueAtTime(.12,t);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g).connect(ac.destination);o.start();o.stop(t+d)}
+const synth=window.speechSynthesis;
+function speak(){if(!synth||!talking)return;synth.cancel();const u=new SpeechSynthesisUtterance($('msg').textContent);u.lang='zh-TW';u.rate=.9;synth.speak(u)}
+function say(t){$('msg').textContent=t;speak()}
+// 共用的防連點
+function tap(el,fn){el.addEventListener('click',()=>{if(Date.now()<lock)return;lock=Date.now()+300;beep();fn()})}
+function btns(...list){$('btns').replaceChildren(...list.map(([label,fn,cls,off])=>{const b=document.createElement('button');b.textContent=label;b.className=cls||'';b.disabled=!!off;tap(b,fn);return b}))}
+const txt=(x,y,t,size=14,fill='currentColor')=>`<text x="${x}" y="${y}" font-size="${size}" font-weight="700" text-anchor="middle" fill="${fill}">${t}</text>`;
+
+function draw(){const y=165+S.off,m=S.arm==='右手'?'translate(400 0) scale(-1 1)':'';
+let h='';
+if(S.step===0||S.step===1){h+=txt(330,70,S.step?'🕐':'🩺',60)}
+h+=`<rect x="90" y="225" width="300" height="10" rx="4" fill="#b98a5e"/><g transform="${m}">
+<path d="M55 290V150q0-40 45-40t45 40v140z" fill="#7fb7b0"/><circle cx="100" cy="72" r="34" fill="#f0c19c"/>
+<path d="M66 70q0-42 36-40t32 34q-30-2-42-18q-8 18-26 24z" fill="#4a352b"/>
+<circle cx="112" cy="74" r="3" fill="#333"/><path d="M106 90q9 6 18 0" stroke="#333" stroke-width="3" fill="none"/>
+<text x="112" y="172" font-size="24" text-anchor="middle">❤️</text>`;
+if(S.arm){h+=`<rect x="225" y="${y+14}" width="110" height="${225-y-14}" rx="5" fill="#d8c7a3"/>
+<path d="M130 135L190 ${y}H320" stroke="#f0c19c" stroke-width="28" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+<circle cx="335" cy="${y}" r="15" fill="#f0c19c"/>`}
+if(S.cuff){const up=S.tube==='up';h+=`<g id="tube" style="cursor:pointer" class="${S.step===3&&up?'hl':''}">
+<path d="M205 ${y+(up?-20:20)}q5 ${up?-45:45} 45 ${up?-35:35}" stroke="#263238" stroke-width="6" fill="none"/>
+<circle cx="225" cy="${y+(up?-48:48)}" r="30" fill="transparent"/></g>
+<rect x="180" y="${y-21}" width="48" height="42" rx="8" fill="#294a70"/>`}
+h+='</g>';
+if(S.step>=4)h+=`<path d="M20 165H385" stroke="#e05263" stroke-width="2" stroke-dasharray="7 5"/>`+txt(360,157,'心臟高度',13,'#e05263');
+if(S.step>=3){h+=`<rect x="270" y="236" width="125" height="62" rx="10" fill="#f4f6f7" stroke="#78909c" stroke-width="2"/><rect x="278" y="242" width="109" height="50" rx="4" fill="#cfe0cc"/>`;
+const r=S.read;h+=r.length===3?txt(332,257,'收縮壓 '+r[0],13,'#132')+txt(332,273,'舒張壓 '+r[1],13,'#132')+txt(332,289,'心跳 '+r[2],13,'#132'):txt(332,275,r[0]||'-- / --',22,'#132')}
+$('pic').innerHTML=h;const tube=$('tube');if(tube&&S.step===3)tap(tube,flip)}
+
+function flip(){S.tube=S.tube==='up'?'down':'up';draw();say(S.tube==='down'?'管線朝下了！確認後按「裝好了」。':'管線現在朝上，再點一次讓它朝下喔！')}
+
+function go(n){clear();S.step=n;$('prog').innerHTML=n?`步驟 ${Math.min(n,6)} / 6<progress max="6" value="${n}"></progress>`:'';
+draw();
+if(n===0){say('血壓量測小幫手：跟著 6 個步驟，輕鬆練習量血壓。不限時，可以慢慢來！');btns(['開始練習',()=>go(1),'go start'])}
+if(n===1){say('先安靜坐著休息至少 5 分鐘。按下「開始靜坐」。');btns(['開始靜坐',()=>{btns();let s=0;const i=every(()=>{s+=10;S.read=[];$('msg').textContent=`靜坐中… 0${Math.floor(s/60)}:${String(s%60).padStart(2,'0')} / 05:00`;if(s>=300){clearInterval(i);beep(880,.3);say('05:00，休息好了！身體放鬆，量起來才準。');btns(['下一步',()=>go(2),'go'])}},100)},'go'])}
+if(n===2){say('左手或右手都可以，盡量固定量同一隻手。請選一隻手。');const pick=a=>()=>{S.arm=a;draw();say(`選好${a}了，手臂平放在桌上固定。`);btns(['下一步',()=>go(3),'go'],['重新選',()=>{S.arm='';go(2)}])};btns(['左手',pick('左手')],['右手',pick('右手')])}
+if(n===3){say('壓脈帶要綁在手肘彎曲處上方。按下「綁上壓脈帶」。');btns(['綁上壓脈帶',()=>{S.cuff=true;S.tube=Math.random()<.5?'up':'down';draw();say('看看管線的方向，要朝下才對。可以點管線或按鈕調整。');btns(['🔄 翻轉管線',flip],['裝好了',()=>{if(S.tube==='down')go(4);else say('哎呀，管線裝反了，再點一次讓它朝下喔！')},'go'])},'go'])}
+if(n===4){S.off=Math.random()<.5?-40:40;draw();say('讓手肘和壓脈帶跟心臟一樣高。對齊紅色虛線！');
+const move=d=>()=>{S.off=Math.max(-40,Math.min(40,S.off+d));draw();if(S.off){say(S.off>0?'還低了一點，再調高看看。':'有點太高了，調低一點。');heights()}else{beep(880,.3);say('太棒了，和心臟同高！');btns(['下一步',()=>go(5),'go'])}};
+const heights=()=>btns(['⬆️ 調高',move(-20)],['⬇️ 調低',move(20)]);heights()}
+if(n===5){say('量的時候要安靜：不講話、不嘻嘻哈哈、不打噴嚏、不打哈欠，正常呼吸。🤫');btns(['✅ 我準備好了！',()=>{say('很好！請按下藍色 START 鈕。');btns(['START',measure,'start hl'])},'go'])}}
+
+function measure(){btns();say('量測中，安靜坐好、正常呼吸…');let t=0;const final=[rand(105,119),rand(68,79),rand(64,84)];
+const i=every(()=>{t++;const p=t<=20?t*8:160-(t-20)*3;S.read=[p+' mmHg'];if(t>25&&t%8===0){S.read=['♥ '+p];beep(440,.08)}draw();
+if(t>=50){clearInterval(i);S.read=final;go(6);finish(final)}},100)}
+const rand=(a,b)=>a+Math.floor(Math.random()*(b-a+1));
+function finish([s,d,h]){say(`完成了！⭐⭐⭐ 模擬結果：收縮壓 ${s}、舒張壓 ${d}、心跳 ${h}。你做得很好！`);beep(880,.4);later(()=>beep(1175,.4),220);
+btns(['再玩一次',reset,'go start']);
+for(let i=0;i<14;i++)later(()=>{const e=document.createElement('span');e.className='fw';e.textContent=['🎉','✨','🎆','⭐'][i%4];e.style.left=rand(5,85)+'vw';e.style.top=rand(10,60)+'vh';document.body.append(e);later(()=>e.remove(),1500)},i*150)}
+function reset(){clear();if(synth)synth.cancel();document.querySelectorAll('.fw').forEach(e=>e.remove());S={step:0,arm:'',cuff:false,tube:'down',off:0,read:[]};go(0)}
+tap($('mute'),()=>{muted=!muted;$('mute').textContent=muted?'🔇':'🔊'});
+if(synth&&window.SpeechSynthesisUtterance)tap($('talk'),()=>{talking=!talking;$('talk').textContent='朗讀：'+(talking?'開':'關');if(talking)speak();else synth.cancel()});else $('talk').hidden=true;
+reset();
+</script>
+</body>
+</html>
